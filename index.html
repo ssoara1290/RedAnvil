@@ -191,16 +191,18 @@ const GEAR=[
  ['붉은 룬',20,150,2.2,n=>`치명타 피해 ${(2+.4*n).toFixed(1)}배`],
  ['도축칼',20,250,2,n=>`재료 획득 확률 ${40+3*n}%`],
  ['망치 다루기',15,200,2.1,n=>`강화 성공 확률 +${n}%p`]];
-// [이름, 최대 단계, 첫 가격(혼), 가격 배율, 설명]
+// [이름, 최대 단계, 첫 가격(혼), 가격 배율, 설명, 엔딩 뒤 최대 단계]
 const startL=n=>n?n+2:0; // 벼려 둔 검: 1단계 +3, 이후 1강씩, 최대 +12
 const SOUL=[
- ['검의 기억',15,2,1.2,n=>`공격력 ${num(1.5**n)}배`],
- ['풍요의 축복',10,2,1.3,n=>`철 획득 ${num(1.5**n)}배, 재료 획득 +${20*n}%`],
+ ['검의 기억',15,2,1.2,n=>`공격력 ${num(1.5**n)}배`,50],
+ ['풍요의 축복',10,2,1.3,n=>`철 획득 ${num(1.5**n)}배, 재료 획득 +${20*n}%`,30],
  ['견습 대장장이',1,1,1,n=>n?'재료가 모이면 스스로 강화':'자동 강화를 배움'],
  ['벼려 둔 검',10,1,1.25,n=>`바친 뒤 새 검이 +${startL(n)}에서 시작`],
  ['사냥개',4,1,2,n=>`구역마다 괴물 ${KILLS-n}마리만 잡으면 됨`],
- ['쌍둥이 불꽃',5,1,1.6,n=>n?`강화에 실패하면 ${10*n}% 확률로 공짜로 한 번 더 두드림`:'강화에 실패해도 가끔 한 번 더 두드림']];
-const num=n=>n<100?+n.toFixed(1):Math.round(n).toLocaleString('ko-KR');
+ ['쌍둥이 불꽃',5,1,1.6,n=>n?`강화에 실패하면 ${10*n}% 확률로 공짜로 한 번 더 두드림`:'강화에 실패해도 가끔 한 번 더 두드림'],
+ ['용의 송곳니',0,10,1.2,n=>`치명타 피해 ${num(1.25**n)}배`,30]]; // 엔딩을 봐야 열린다
+const soulMax=(s,i)=>s.end?SOUL[i][5]??SOUL[i][1]:SOUL[i][1];
+const num=n=>n<100?+n.toFixed(1):n<1e4?Math.round(n).toLocaleString('ko-KR'):n<1e8?Math.floor(n/1e4).toLocaleString('ko-KR')+'만':+(n/1e8).toFixed(1)+'억';
 const fresh=()=>({v:3,bal:6,iron:0,mat:[0,0,0,0,0,0],L:0,streak:0,g:GEAR.map(()=>0),r:0,w:1,n:0,maxR:0,farm:false,soul:0,m:SOUL.map(()=>0),runs:0,sq:[],bt:[],tr:[0,0,0,0,0,0],bestL:0,bestR:0,end:false,kills:0,sec:0,auto:true,mute:false,vol:70,star:100,eff:true,ham:true,sw:true,tip:0,t:Date.now()});
 // 별자리의 시험(엔딩 뒤): 이길 때마다 영구 능력. [능력, 단계당 %]. 바쳐도 남는다
 const TR=[['공격력',20],['철 획득',20],['치명타 피해',10],['재료 획득',10],['토벌대의 철',25],['제물로 받는 혼',10]],TR_MAX=10;
@@ -208,10 +210,10 @@ const trUp=(s,c)=>1+TR[c][1]/100*(s.tr?.[c]||0);
 const trialHp=(c,n)=>maxHp(5,LAST)*3**n*(1+.15*c);
 const band=L=>Math.floor(L/12);
 const atk=s=>5*1.17**s.L*1.25**Math.min(5,band(s.L))*(1+.05*s.g[1])*1.5**s.m[0]*trUp(s,0);
-const crit=s=>[(5+3.25*s.g[3])/100,(2+.4*s.g[4])*trUp(s,2)];
+const crit=s=>[(5+3.25*s.g[3])/100,(2+.4*s.g[4])*1.25**(s.m[6]||0)*trUp(s,2)];
 const mean=s=>{const[c,x]=crit(s);return atk(s)*(1+c*(x-1))};
 const aps=s=>s.g[0]?1/IV[s.g[0]]:0;
-const maxHp=(r,w)=>14*22**r*2**Math.max(0,r-2)*1.17**(w-1)*(w>=LAST?7:1);
+const maxHp=(r,w)=>14*22**r*2**Math.min(1,Math.max(0,r-2))*1.25**Math.max(0,r-3)*1.17**(w-1)*(w>=LAST?7:1);
 // 철: 달빛 묘지 뒤로는 강화 값이 뛰는 만큼 더 많이 준다
 const ironRaw=(r,w)=>4*6.5**Math.min(r,2)*10**Math.max(0,r-2)*1.13**(w-1)*(w>=LAST?12:1);
 const ironUp=s=>(1+.1*s.g[2])*1.5**s.m[1]*trUp(s,1);
@@ -240,8 +242,9 @@ const price=(t,i,n)=>Math.ceil(t[i][2]*t[i][3]**n*(1-1e-12));
 // 제물 혼: [시작 단계, 몇 강마다, 몇 개]. +12에서 1개로 시작
 const STEP=[[12,3,1],[24,2,1],[48,1,1],[72,1,2]];
 const baseSoul=L=>L<12?0:STEP.reduce((n,[a,e,k],i)=>n+Math.floor(Math.max(0,Math.min(L,STEP[i+1]?.[0]??1/0)-a)/e)*k,1);
+const END_SOUL=2; // 엔딩을 보면 받는 혼이 늘어난다
 const bonus=s=>1+.25*Math.max(0,s.maxR-2);
-const gain=s=>s.maxR<2?0:Math.floor(baseSoul(s.L)*bonus(s)*trUp(s,5)+1e-9);
+const gain=s=>s.maxR<2?0:Math.floor(baseSoul(s.L)*bonus(s)*trUp(s,5)*(s.end?END_SOUL:1)+1e-9);
 // 옛 밸런스 저장: 새 최대를 넘는 강은 그때 치른 철을 돌려준다
 function rebalance(s){const b=s.bal||0,OLD=[[30,1.55],[40,1.32],[60,1.36],[150,1.8],[400,1.6]];
  if(b<2)OLD.forEach(([p,k],i)=>{while(s.g[i]>GEAR[i][1]){s.g[i]--;s.iron+=Math.ceil(p*k**s.g[i])}});
@@ -276,7 +279,7 @@ function tween(key,ms,f,delay=0,done){const k=key||'_'+runN++,t0=performance.now
 const easeO=u=>u*(2-u),mv=(e,x,y,k='')=>e.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})${k}`);
 const KEY='red-anvil-3';let s=fresh(),hp=1,mx=1,wait=0,acc=0,boss=0,ac=null,armed='',view=0,saveT=0,autoT=0;
 const SW=['녹슨 검','기사의 강철검','은빛 월광검','황금 왕검','용의 피를 마신 검','별을 벤 검'];
-const fmt=n=>{const v=Math.floor(n+1e-6),u=[[1e24,'자'],[1e20,'해'],[1e16,'경'],[1e12,'조'],[1e8,'억'],[1e4,'만']].find(x=>v>=x[0]);return u?Math.floor(v*100/u[0]+1e-9)/100+u[1]:v.toLocaleString('ko-KR')};
+const fmt=n=>{const v=Math.floor(n+1e-6),u=[[1e32,'구'],[1e28,'양'],[1e24,'자'],[1e20,'해'],[1e16,'경'],[1e12,'조'],[1e8,'억'],[1e4,'만']].find(x=>v>=x[0]);return u?Math.floor(v*100/u[0]+1e-9)/100+u[1]:v.toLocaleString('ko-KR')};
 const josa=(w,a,b)=>w+((w.charCodeAt(w.length-1)-44032)%28?a:b);
 const deep=(r,a)=>{const l=layer(r);return(l?l===1?'심연의 ':l===2?'나락의 ':`나락 ${l-1}층의 `:'')+a[r%6]},matN=r=>deep(r,MAT),has=r=>s.mat[r]||0;
 const fs1=n=>n<100?num(n):fmt(n);
@@ -346,7 +349,7 @@ function die(){hp=0;if(trial>=0){if(!calm&&view)tween('mon',230,u=>{mv($('mon'),
  fx('철 +'+fmt(k.i),'g',14+Math.random()*12,40);if(k.m)fx(`${matN(r)} +${k.m}`,'g',55,34);
  if(!calm&&view)tween('mon',230,u=>{mv($('mon'),0,20*u,` scale(${(1-.1*u).toFixed(3)})`);$('mon').style.opacity=1-u});else $('mon').style.opacity=0;if(view)play('fall',0,.2,.05);bits();
  if(k.up){[0,4,7,12].forEach((n,i)=>snd(392*2**(n/12),.3,'triangle',.1,i*.1));tell(lit()>had?`${josa(CONS[r].n,'이','가')} 하늘로 돌아갔어요. ${deep(s.r,REG)} 길이 열렸습니다`:`${josa(deep(r,BOSS),'을','를')} 쓰러뜨렸어요. ${deep(s.r,REG)} 길이 열렸습니다`);
-  if(r===5&&!s.end){s.end=true;pop('고룡을 쓰러뜨렸습니다',`마지막 용자리까지, 떨어졌던 별자리가 모두 하늘로 돌아갔어요. 붉은 모루의 엔딩을 보셨습니다!\n\n플레이 시간 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분, 바친 검 ${s.runs}자루, 최고 +${s.bestL}\n\n더 깊은 심연의 사냥터가 열렸어요. 대장간에는 별자리의 시험이 새로 생겼습니다.`)}}
+  if(r===5&&!s.end){s.end=true;pop('고룡을 쓰러뜨렸습니다',`마지막 용자리까지, 떨어졌던 별자리가 모두 하늘로 돌아갔어요. 붉은 모루의 엔딩을 보셨습니다!\n\n플레이 시간 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분, 바친 검 ${s.runs}자루, 최고 +${s.bestL}\n\n더 깊은 심연의 사냥터가 열렸어요. 대장간에는 별자리의 시험이 새로 생겼고, 혼의 능력도 더 높이 올릴 수 있습니다.`)}}
  save()}
 function pop(t,b){$('pt').textContent=t;$('pb').textContent=b;if(!$('pop').open)$('pop').showModal()}
 // 망치질: 들어 올림 → 내려침(길이의 36%에서 닿음) → 살짝 튐 → 천천히 올라옴
@@ -374,7 +377,7 @@ function travel(r){trial=-1;s.r=r;s.n=0;s.farm=r<s.maxR;s.w=s.farm?LAST-1:1;spaw
 // 목록 줄
 function row(box,fn){const b=document.createElement('button');b.className='item';b.innerHTML='<span><b><span></span><i></i></b><small></small></span><span class="price"></span>';b.onclick=()=>{fn();draw();save()};$(box).append(b);const q=x=>b.querySelector(x);return(n,l,d,p,off)=>{set(q('b span'),n);set(q('i'),l);set(q('small'),d);set(q('.price'),p);b.disabled=off}}
 const gr=GEAR.map((g,i)=>row('t0',()=>{const p=price(GEAR,i,s.g[i]);if(s.iron>=p&&s.g[i]<g[1]){s.iron-=p;s.g[i]++;snd(700,.15)}}));
-const sr=SOUL.map((g,i)=>row('t2',()=>{const p=price(SOUL,i,s.m[i]);if(s.soul>=p&&s.m[i]<g[1]){s.soul-=p;s.m[i]++;if(i===3&&s.L<startL(s.m[3]))s.L=startL(s.m[3]);snd(880,.3,'sine')}}));
+const sr=SOUL.map((g,i)=>row('t2',()=>{const p=price(SOUL,i,s.m[i]);if(s.soul>=p&&s.m[i]<soulMax(s,i)){s.soul-=p;s.m[i]++;if(i===3&&s.L<startL(s.m[3]))s.L=startL(s.m[3]);snd(880,.3,'sine')}}));
 let zoneR=-1;const qr=[];
 let lot=1/0;const td=[];[...$('qty').children].forEach((b,i,a)=>b.onclick=()=>{lot=i?1/0:SWAP;a.forEach((x,j)=>x.setAttribute('aria-pressed',i===j));draw()});
 function trade(r){const e=document.createElement('div');e.className='trade';e.innerHTML='<span><b><span></span><i></i></b><small></small></span><button>팔기<em></em></button><button>바꾸기<em></em></button>';$('tds').prepend(e);const[x,y]=e.querySelectorAll('button');
@@ -398,16 +401,16 @@ function draw(){const c=costOf(s.L),TT=trial>=0,b=TT||s.w>=LAST;
  set($('have'),`철 ${fmt(s.iron)}`);const mh=Array.from({length:s.maxR+1},(_,i)=>i).filter(i=>i>s.maxR-6||i===c.k).map(i=>`<span>${matN(i)} <b>${fmt(has(i))}</b></span>`).join('');if($('mats').dataset.h!==mh)$('mats').innerHTML=$('mats').dataset.h=mh;
  let g0=0,g2=0,g4=0;
  GEAR.forEach((g,i)=>{const n=s.g[i],f=n>=g[1],p=price(GEAR,i,n),ok=!f&&s.iron>=p;g0+=ok;gr[i](g[0],`${n}/${g[1]}`,g[4](n)+(f||(!n&&i===0)?'':` → ${g[4](n+1).match(/[+]?[\d.,]+[^\d]*$/)[0]}`),f?'완성':fmt(p),!ok)});
- SOUL.forEach((g,i)=>{const n=s.m[i],f=n>=g[1],p=price(SOUL,i,n),ok=!f&&s.soul>=p;g2+=ok;sr[i](g[0],`${n}/${g[1]}`,g[4](n),f?'완성':`혼 ${fmt(p)}`,!ok)});
+ $('t2').lastChild.hidden=!s.end;SOUL.forEach((g,i)=>{const n=s.m[i],M=soulMax(s,i),f=n>=M,p=price(SOUL,i,n),ok=!f&&s.soul>=p;g2+=ok;sr[i](g[0],`${n}/${M}`,g[4](n),f?'완성':`혼 ${fmt(p)}`,!ok)});
  const Z=$('zones'),zn=s.maxR+2,want=has(c.k)<c.mat?c.k:-1;
  while(Z.children.length>zn)Z.lastChild.remove();
  while(Z.children.length<zn){const r=Z.children.length,x=document.createElement('button');x.innerHTML='<b></b><span></span><i class="seal" hidden>우두머리</i>';x.onclick=()=>{if(r!==s.r&&r<=s.maxR)travel(r)};Z.append(x)}
  [...Z.children].forEach((x,r)=>{const lock=r>s.maxR;set(x.firstChild,deep(r,REG));x.lastChild.hidden=lock||r>=s.maxR||restOf(s,r)>0||(b&&!TT&&r===s.r);set(x.children[1],lock?'우두머리를 잡으면 열림':matN(r)+(r===want?' 필요':''));x.disabled=lock;x.setAttribute('aria-pressed',r===s.r);x.className=!lock&&r===want?'want':''});
  if(zoneR!==s.r){zoneR=s.r;center()}
- const g=gain(s);const lvFor=n=>{let l=n>1?s.L:0;while(gain({maxR:Math.max(2,s.maxR),L:l})<n)l++;return l},c1=s.maxR>=2,c2=s.L>=lvFor(1);
+ const g=gain(s);const lvFor=n=>{let l=n>1?s.L:0;while(gain({...s,maxR:Math.max(2,s.maxR),L:l})<n)l++;return l},c1=s.maxR>=2,c2=s.L>=lvFor(1);
  const ch=[[c1,'고블린 족장 처치',c1?`${s.maxR}구역 정복`:`지금 ${s.maxR}/2구역 정복`],[c2,`검 +${lvFor(1)} 이상`,`지금 +${s.L}`]].map(([ok,n,d])=>`<li class="${ok?'on':''}"><span>${n}<small>${d}</small></span><em>${ok?'달성':'미달'}</em></li>`).join('');if($('cond').dataset.h!==ch)$('cond').innerHTML=$('cond').dataset.h=ch;
- const rh='<b>받는 혼</b>'+[[0,'+12 달성','1개'],...STEP.map(([a,e,k],i)=>[a,STEP[i+1]?`+${a} ~ +${STEP[i+1][0]}`:`+${a}부터`,`${e}강당 ${k}개씩 증가`])].map(([a,n,d],i)=>`<div class="${i&&s.L>=a&&(!STEP[i]||s.L<STEP[i][0])?'on':''}"><span>${n}</span><span>${d}</span></div>`).join('')+`<div class="${bonus(s)>1?'on':''}"><span>구역 보너스 (3번째 구역부터 정복마다 +25%)</span><span>+${Math.round(bonus(s)*100-100)}%</span></div>`;if($('rate').dataset.h!==rh)$('rate').innerHTML=$('rate').dataset.h=rh;
- set($('ri'),`가진 혼 ${fmt(s.soul)}개. `+(g?`지금 바치면 혼 ${fmt(g)}개, +${lvFor(g+1)}이면 ${fmt(g+1)}개를 얻어요`:'두 조건을 모두 채우면 바칠 수 있어요'));$('re').disabled=!g;
+ const rh='<b>받는 혼</b>'+[[0,'+12 달성','1개'],...STEP.map(([a,e,k],i)=>[a,STEP[i+1]?`+${a} ~ +${STEP[i+1][0]}`:`+${a}부터`,`${e}강당 ${k}개씩 증가`])].map(([a,n,d],i)=>`<div class="${i&&s.L>=a&&(!STEP[i]||s.L<STEP[i][0])?'on':''}"><span>${n}</span><span>${d}</span></div>`).join('')+`<div class="${bonus(s)>1?'on':''}"><span>구역 보너스 (3번째 구역부터 정복마다 +25%)</span><span>+${Math.round(bonus(s)*100-100)}%</span></div>`+(s.end?`<div class="on"><span>엔딩 보너스</span><span>${END_SOUL}배</span></div>`:'');if($('rate').dataset.h!==rh)$('rate').innerHTML=$('rate').dataset.h=rh;
+ set($('ri'),`가진 혼 ${fmt(s.soul)}개. `+(g?`지금 바치면 혼 ${fmt(g)}개, +${lvFor(g+1)}이면 ${fmt(gain({...s,L:lvFor(g+1)}))}개를 얻어요`:'두 조건을 모두 채우면 바칠 수 있어요'));$('re').disabled=!g;
  if(armed!=='re')set($('re'),'검 바치기');$('au').hidden=!s.m[2];set($('au'),s.auto?'견습의 자동 강화 켜짐':'견습의 자동 강화 꺼짐');
  // 토벌대: 최근에 정복한 구역이 위로
  const sqb=sqAll(s);set($('sqi'),s.maxR?`정복한 구역에 토벌대가 남아 스스로 철을 모아요. 지금 모두 합쳐 초당 철 ${fs1(sqb)}`:'우두머리를 잡으면 그 구역에 토벌대가 남아, 다음 구역으로 떠나도 스스로 철을 모아요.');
