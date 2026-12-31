@@ -176,10 +176,11 @@ dialog h2{font-size:20px}
 <dialog id="pop" aria-labelledby="pt"><h2 id="pt"></h2><p id="pb" style="margin-top:8px;white-space:pre-line"></p><form method="dialog"><button class="plain" style="margin-bottom:14px">계속하기</button></form></dialog>
 <script>
 // 규칙: 화면과 분리된 계산
-const REG=['안개 숲','고블린 야영지','달빛 묘지','무너진 수도원','거인의 협곡','용의 둥지'];
-const MAT=['늑대 이빨','고블린 쇳덩이','저주받은 뼈','망령 은','골렘 심장','용 비늘'];
-const MOB=['잿빛 늑대','고블린','해골 병사','떠도는 망령','바위 골렘','어린 용'];
-const BOSS=['늑대 왕','고블린 족장','묘지기 기사','종탑의 망령','협곡의 거인','고룡'];
+const REG=['안개 숲','고블린 야영지','달빛 묘지','무너진 수도원','거인의 협곡','서리 성채','용의 둥지'];
+const MAT=['늑대 이빨','고블린 쇳덩이','저주받은 뼈','망령 은','골렘 심장','녹지 않는 얼음','용 비늘'];
+const MOB=['잿빛 늑대','고블린','해골 병사','떠도는 망령','바위 골렘','얼음 기사','어린 용'];
+const BOSS=['늑대 왕','고블린 족장','묘지기 기사','종탑의 망령','협곡의 거인','겨울의 여왕','고룡'];
+const ZN=REG.length,ART=[0,1,2,3,4,6,5]; // 구역 수, 구역마다 쓰는 그림 번호(서리 성채 그림은 6번)
 const KILLS=5,LAST=10,BOSS_T=30;
 // [이름, 최대 단계, 첫 가격(철), 가격 배율, 설명]
 const IV=[0,3,2.5,2,1.7,1.4,1.1,.9,.75,.6,.5,.45,.4,.35,.3,.25,.2,.15,.1]; // 종자 공격 간격(초), 11단계부터는 엔딩 뒤
@@ -203,17 +204,17 @@ const SOUL=[
  ['용의 송곳니',0,10,1.2,n=>`치명타 피해 ${num(1.25**n)}배`,30]]; // 엔딩을 봐야 열린다
 const soulMax=(s,i)=>s.end?SOUL[i][5]??SOUL[i][1]:SOUL[i][1];
 const num=n=>n<100?+n.toFixed(1):n<1e4?Math.round(n).toLocaleString('ko-KR'):n<1e8?Math.floor(n/1e4).toLocaleString('ko-KR')+'만':+(n/1e8).toFixed(1)+'억';
-const fresh=()=>({v:3,bal:7,iron:0,mat:[0,0,0,0,0,0],L:0,streak:0,g:GEAR.map(()=>0),r:0,w:1,n:0,maxR:0,farm:false,soul:0,m:SOUL.map(()=>0),runs:0,sq:[],bt:[],tr:[0,0,0,0,0,0],bestL:0,bestR:0,end:false,kills:0,sec:0,auto:true,mute:false,vol:70,star:100,eff:true,ham:true,sw:true,tip:0,t:Date.now()});
+const fresh=()=>({v:3,bal:8,iron:0,mat:[0,0,0,0,0,0,0],L:0,streak:0,g:GEAR.map(()=>0),r:0,w:1,n:0,maxR:0,farm:false,soul:0,m:SOUL.map(()=>0),runs:0,sq:[],bt:[],tr:[0,0,0,0,0,0,0],bestL:0,bestR:0,end:false,kills:0,sec:0,auto:true,mute:false,vol:70,star:100,eff:true,ham:true,sw:true,tip:0,t:Date.now()});
 // 별자리의 시험(엔딩 뒤): 이길 때마다 영구 능력. [능력, 단계당 %]. 바쳐도 남는다
-const TR=[['공격력',20],['철 획득',20],['치명타 피해',10],['재료 획득',10],['토벌대의 철',25],['제물로 받는 혼',5]],TR_MAX=10;
+const TR=[['공격력',20],['철 획득',20],['치명타 피해',10],['재료 획득',10],['토벌대의 철',25],['우두머리 재료',10],['제물로 받는 혼',5]],TR_MAX=10;
 const trUp=(s,c)=>1+TR[c][1]/100*(s.tr?.[c]||0);
-const trialHp=(c,n)=>maxHp(5,LAST)*3**n*(1+.15*c);
+const trialHp=(c,n)=>maxHp(ZN-1,LAST)*3**n*(1+.15*c);
 const band=L=>Math.floor(L/12);
-const atk=s=>5*1.17**s.L*1.25**Math.min(5,band(s.L))*(1+.05*s.g[1])*1.5**s.m[0]*trUp(s,0);
+const atk=s=>5*1.17**s.L*1.25**Math.min(6,band(s.L))*(1+.05*s.g[1])*1.5**s.m[0]*trUp(s,0);
 const crit=s=>[(5+3.25*s.g[3])/100,(2+.4*s.g[4])*1.25**(s.m[6]||0)*trUp(s,2)];
 const mean=s=>{const[c,x]=crit(s);return atk(s)*(1+c*(x-1))};
 const aps=s=>s.g[0]?1/IV[s.g[0]]:0;
-const maxHp=(r,w)=>14*22**r*2**Math.min(1,Math.max(0,r-2))*1.25**Math.max(0,r-3)*1.17**(w-1)*(w>=LAST?7:1);
+const maxHp=(r,w)=>14*22**r*2**Math.min(1,Math.max(0,r-2))*1.25**Math.max(0,r-ZN+1)*1.17**(w-1)*(w>=LAST?7:1);
 // 철: 달빛 묘지 뒤로는 강화 값이 뛰는 만큼 더 많이 준다
 const ironRaw=(r,w)=>4*6.5**Math.min(r,2)*10**Math.max(0,r-2)*1.13**(w-1)*(w>=LAST?12:1);
 const ironUp=s=>(1+.1*s.g[2])*1.5**s.m[1]*trUp(s,1);
@@ -225,7 +226,7 @@ const sqCost=(r,n)=>Math.ceil(ironRaw(r,LAST-1)*20*1.3**(n-1));
 const sqAll=s=>{let q=0;for(let r=0;r<s.maxR;r++)q+=sqGain(s,r,sqLv(s,r));return q};
 const matP=s=>(40+3*s.g[5])/100;
 const some=(s,n)=>{const x=n*(1+.2*s.m[1])*trUp(s,3);return Math.floor(x)+(Math.random()<x%1?1:0)}; // 풍요의 축복: 재료를 더 받음
-const layer=r=>Math.floor(r/6),dropN=(s,r)=>r<6?(s.end?3:1):10+2*(r-6); // 엔딩 뒤 3개, 심연부터는 10개에서 구역마다 2개씩
+const layer=r=>Math.floor(r/ZN),dropN=(s,r)=>r<ZN?(s.end?3:1):10+2*(r-ZN); // 엔딩 뒤 3개, 심연부터는 10개에서 구역마다 2개씩
 const matMul=b=>[2,6,9,12][Math.min(3,b)],bossMat=r=>Math.max(15,Math.round(1.5*matMul(r)*(3.5+r))); // 우두머리: 그 구역 재료로 강화 한 번 반쯤 할 만큼
 const needKills=s=>KILLS-s.m[4];
 const costOf=L=>({iron:Math.round(6*1.23**L),k:band(L),mat:L<2?0:([,[6,10,14,17,21,25],[20,26,32,38,44,50]][band(L)]?.[Math.floor((L%12)/2)]??matMul(band(L))*(1+Math.floor((L%12)/2)+band(L)))});
@@ -247,8 +248,10 @@ const baseSoul=L=>L<12?0:STEP.reduce((n,[a,e,k],i)=>n+Math.floor(Math.max(0,Math
 const END_SOUL=2; // 엔딩을 보면 받는 혼이 늘어난다
 const bonus=s=>1+.25*Math.min(4,Math.max(0,s.maxR-2));
 const ironSoul=s=>s.end?1+.1*Math.max(0,Math.floor(Math.log10(Math.max(1,s.iron)/1e8)+1e-9)):1; // 가진 철이 1억을 넘으면 10배마다 +10%
-const gain=s=>s.maxR<2?0:Math.floor(baseSoul(s.L)*bonus(s)*trUp(s,5)*(s.end?END_SOUL:1)*ironSoul(s)+1e-9);
+const gain=s=>s.maxR<2?0:Math.floor(baseSoul(s.L)*bonus(s)*trUp(s,6)*(s.end?END_SOUL:1)*ironSoul(s)+1e-9);
 // 옛 밸런스 저장: 새 최대를 넘는 강은 그때 치른 철을 돌려준다
+// 서리 성채가 6번째 구역으로 끼어든 뒤의 첫 실행: 구역 번호에 달린 재료, 토벌대, 체력은 그대로 두어 검과 어긋나지 않게 하고, 시험과 정복 수만 맞춘다
+function addZone(s){s.tr.splice(5,0,0);s.tr.length=ZN;if(s.maxR===6)s.maxR=7;if(s.bestR===6)s.bestR=7;s.bal=8}
 function rebalance(s){const b=s.bal||0,OLD=[[30,1.55],[40,1.32],[60,1.36],[150,1.8],[400,1.6]];
  if(b<2)OLD.forEach(([p,k],i)=>{while(s.g[i]>GEAR[i][1]){s.g[i]--;s.iron+=Math.ceil(p*k**s.g[i])}});
  if(b<3)for(const i of[0,1])while(s.m[i]>0)s.soul+=Math.ceil(1.6**--s.m[i]*(1-1e-12)); // 바뀐 두 능력은 쓴 혼을 돌려준다
@@ -263,7 +266,7 @@ function swapMat(s,r,n){const k=Math.floor(Math.min(n,s.mat[r]||0)/SWAP);if(!pas
 // 정복한 구역의 우두머리는 쓰러진 뒤 3분(플레이 시간)이 지나야 다시 나타난다
 const REST=180,restOf=(s,r)=>r<s.maxR?Math.max(0,(s.bt[r]??-1e9)+REST-s.sec):0;
 function kill(s){const boss=s.w>=LAST,i=ironOf(s,s.r,s.w);let m=0;s.iron+=i;s.kills++;
- if(boss)m=some(s,bossMat(s.r));else if(Math.random()<matP(s))m=some(s,dropN(s,s.r));s.mat[s.r]=(s.mat[s.r]||0)+m;
+ if(boss)m=Math.round(some(s,bossMat(s.r))*trUp(s,5));else if(Math.random()<matP(s))m=some(s,dropN(s,s.r));s.mat[s.r]=(s.mat[s.r]||0)+m;
  let up=false;
  if(boss){up=s.r>=s.maxR;s.bt[s.r]=s.sec;if(up){s.maxR=s.r+1;s.bestR=Math.max(s.bestR,s.maxR);s.r++;s.w=1}else{s.w=LAST-1;s.farm=true}s.n=0}
  else if(!s.farm&&++s.n>=needKills(s)){s.n=0;s.w++}
@@ -281,18 +284,18 @@ const runs={};let runN=0;
 function tween(key,ms,f,delay=0,done){const k=key||'_'+runN++,t0=performance.now()+delay,id=runs[k]={};const step=n=>{if(runs[k]!==id)return;const p=(n-t0)/ms;if(p>=0)f(Math.min(1,p));if(p<1)requestAnimationFrame(step);else{delete runs[k];done?.()}};if(!delay)f(0);requestAnimationFrame(step)}
 const easeO=u=>u*(2-u),mv=(e,x,y,k='')=>e.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})${k}`);
 const KEY='red-anvil-3';let s=fresh(),hp=1,mx=1,wait=0,acc=0,boss=0,ac=null,armed='',view=0,saveT=0,autoT=0;
-const SW=['녹슨 검','기사의 강철검','은빛 월광검','황금 왕검','용의 피를 마신 검','별을 벤 검'];
+const SW=['녹슨 검','기사의 강철검','은빛 월광검','황금 왕검','용의 피를 마신 검','서리를 벼린 검','별을 벤 검'];
 const fmt=n=>{const v=Math.floor(n+1e-6),u=[[1e32,'구'],[1e28,'양'],[1e24,'자'],[1e20,'해'],[1e16,'경'],[1e12,'조'],[1e8,'억'],[1e4,'만']].find(x=>v>=x[0]);return u?Math.floor(v*100/u[0]+1e-9)/100+u[1]:v.toLocaleString('ko-KR')};
 const josa=(w,a,b)=>w+((w.charCodeAt(w.length-1)-44032)%28?a:b);
-const deep=(r,a)=>{const l=layer(r);return(l?l===1?'심연의 ':l===2?'나락의 ':`나락 ${l-1}층의 `:'')+a[r%6]},matN=r=>deep(r,MAT),has=r=>s.mat[r]||0;
+const deep=(r,a)=>{const l=layer(r);return(l?l===1?'심연의 ':l===2?'나락의 ':`나락 ${l-1}층의 `:'')+a[r%ZN]},matN=r=>deep(r,MAT),has=r=>s.mat[r]||0;
 const fs1=n=>n<100?num(n):fmt(n);
-const tier=L=>Math.min(5,Math.floor(L/12));
+const tier=L=>Math.min(6,Math.floor(L/12));
 const set=(e,t)=>{if(e.textContent!==t)e.textContent=t};
 const pic=(n,x,y,w,h)=>`<image href="img/${n}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 // 검 그림 위에 강화 단계만큼 새김눈을 긋는다
-const notch=L=>{const t=tier(L),n=t>4?11:L%12;let d='';for(let i=0;i<n;i++){const x=-72+i*(t?11.6:9.2)+(i*7%3-1)*.5,y=(t===2?-(((x+88)/220)**2)*24:0)+(i*5%3-1)*.4,q=i%5===4;d+=`M${x} ${y-(q?6.5:4.5)}l${q?2.4:1.2} ${q?13:9}`}return`<path d="${d}" fill="none" stroke="${t>3?'#f4e3b0':'#1c1510'}" stroke-width="1.9" stroke-linecap="round"/>`};
-const sword=L=>pic('s'+tier(L),-172,-62,344,124)+notch(L);
-const keep=[...'mbsl'].flatMap(c=>[0,1,2,3,4,5].map(i=>{const m=new Image();m.src='img/'+c+i+'.webp';return m}));
+const notch=L=>{const t=tier(L),n=t>5?11:L%12;let d='';for(let i=0;i<n;i++){const x=-72+i*(t?11.6:9.2)+(i*7%3-1)*.5,y=(t===2?-(((x+88)/220)**2)*24:0)+(i*5%3-1)*.4,q=i%5===4;d+=`M${x} ${y-(q?6.5:4.5)}l${q?2.4:1.2} ${q?13:9}`}return`<path d="${d}" fill="none" stroke="${t>3&&t!==5?'#f4e3b0':'#1c1510'}" stroke-width="1.9" stroke-linecap="round"/>`};
+const sword=L=>pic('s'+ART[tier(L)],-172,-62,344,124)+notch(L);
+const keep=[...'mbsl'].flatMap(c=>[0,1,2,3,4,5,6].map(i=>{const m=new Image();m.src='img/'+c+i+'.webp';return m}));
 let vg=null;const out=()=>{if(!vg){vg=ac.createGain();vg.connect(ac.destination)}vg.gain.value=(s.vol/100)**1.5*1.7;return vg};
 function snd(f,d,type='triangle',v=.1,at=0){if(s.mute)return;try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.6,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(out());o.start(t);o.stop(t+d)}catch(e){}}
 // 칼과 망치 소리는 파형을 직접 계산해 미리 만들어 둔다
@@ -338,9 +341,9 @@ let shown='';
 let trial=-1;const trName=c=>`${CONS[c].n}의 시험`;
 function startTrial(c){if(trial>=0||s.tr[c]>=TR_MAX)return;trial=c;if($('dlg').open&&!wide.matches)$('dlg').close();go(1);spawn();draw();tell('30초 안에 쓰러뜨리면 별자리가 힘을 빌려줘요')}
 function trialEnd(win){const c=trial;trial=-1;boss=0;if(win){s.tr[c]++;wait=1;[0,4,7,12].forEach((n,i)=>snd(392*2**(n/12),.3,'triangle',.1,i*.1));tell(`${trName(c)} 통과! ${TR[c][0]} +${TR[c][1]*s.tr[c]}%`);
-  if(s.tr.every(n=>n>=TR_MAX))pop('별의 대장장이',`여섯 별자리의 시험을 모두 마쳤어요. 이제 하늘의 별이 당신의 이름을 기억합니다.\n\n플레이 시간 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분, 바친 검 ${s.runs}자루, 최고 +${s.bestL}`)}
+  if(s.tr.every(n=>n>=TR_MAX))pop('별의 대장장이',`일곱 별자리의 시험을 모두 마쳤어요. 이제 하늘의 별이 당신의 이름을 기억합니다.\n\n플레이 시간 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분, 바친 검 ${s.runs}자루, 최고 +${s.bestL}`)}
  else{tell(`${josa(trName(c),'을','를')} 넘지 못했어요. 더 강해져서 다시 오세요`);spawn()}save();draw()}
-function spawn(){const T=trial>=0,b=T||s.w>=LAST;mx=hp=T?trialHp(trial,s.tr[trial]):maxHp(s.r,s.w);wait=0;boss=b?BOSS_T:0;const k=T?trial:s.r%6,key=k+'.'+b;
+function spawn(){const T=trial>=0,b=T||s.w>=LAST;mx=hp=T?trialHp(trial,s.tr[trial]):maxHp(s.r,s.w);wait=0;boss=b?BOSS_T:0;const k=ART[T?trial:s.r%ZN],key=k+'.'+b;
  if(shown!==key){shown=key;$('idle').innerHTML=`<g transform="translate(0 ${b?-5:2}) scale(${b?1.07:.98})">${pic((b?'b':'m')+k,-140,-136,280,226)}</g>`;$('land').setAttribute('href',`img/l${k}.webp`)}
  const m=$('mon');delete runs.mon;m.removeAttribute('transform');m.style.opacity=1;m.classList.remove('in');void m.getBoundingClientRect();m.classList.add('in');$('plate').classList.toggle('boss',b)}
 function hit(tap,x=50,y=55){if(wait>0)return;const[c,xm]=crit(s),cr=Math.random()<c,d=atk(s)*(cr?xm:1);hp-=d;
@@ -352,7 +355,7 @@ function die(){hp=0;if(trial>=0){if(!calm&&view)tween('mon',230,u=>{mv($('mon'),
  fx('철 +'+fmt(k.i),'g',14+Math.random()*12,40);if(k.m)fx(`${matN(r)} +${k.m}`,'g',55,34);
  if(!calm&&view)tween('mon',230,u=>{mv($('mon'),0,20*u,` scale(${(1-.1*u).toFixed(3)})`);$('mon').style.opacity=1-u});else $('mon').style.opacity=0;if(view)play('fall',0,.2,.05);bits();
  if(k.up){[0,4,7,12].forEach((n,i)=>snd(392*2**(n/12),.3,'triangle',.1,i*.1));tell(lit()>had?`${josa(CONS[r].n,'이','가')} 하늘로 돌아갔어요. ${deep(s.r,REG)} 길이 열렸습니다`:`${josa(deep(r,BOSS),'을','를')} 쓰러뜨렸어요. ${deep(s.r,REG)} 길이 열렸습니다`);
-  if(r===5&&!s.end){s.end=true;pop('고룡을 쓰러뜨렸습니다',`마지막 용자리까지, 떨어졌던 별자리가 모두 하늘로 돌아갔어요. 붉은 모루의 엔딩을 보셨습니다!\n\n플레이 시간 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분, 바친 검 ${s.runs}자루, 최고 +${s.bestL}\n\n더 깊은 심연의 사냥터가 열렸어요. 대장간에는 별자리의 시험이 새로 생겼고, 혼의 능력도 더 높이 올릴 수 있습니다.`)}}
+  if(r===ZN-1&&!s.end){s.end=true;pop('고룡을 쓰러뜨렸습니다',`마지막 용자리까지, 떨어졌던 별자리가 모두 하늘로 돌아갔어요. 붉은 모루의 엔딩을 보셨습니다!\n\n플레이 시간 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분, 바친 검 ${s.runs}자루, 최고 +${s.bestL}\n\n더 깊은 심연의 사냥터가 열렸어요. 대장간에는 별자리의 시험이 새로 생겼고, 혼의 능력도 더 높이 올릴 수 있습니다.`)}}
  save()}
 function pop(t,b){$('pt').textContent=t;$('pb').textContent=b;if(!$('pop').open)$('pop').showModal()}
 // 망치질: 들어 올림 → 내려침(길이의 36%에서 닿음) → 살짝 튐 → 천천히 올라옴
@@ -395,7 +398,7 @@ function draw(){const c=costOf(s.L),TT=trial>=0,b=TT||s.w>=LAST;
  set($('reg'),TT?'별자리의 시험':deep(s.r,REG));set($('wave'),TT?`${s.tr[trial]+1}번째 시험`:b?'우두머리':s.farm?'수렵 중':`${s.w}/${LAST}단계, ${s.n}/${needKills(s)}마리`);
  const nm=TT?`시험하는 ${BOSS[trial]}`:deep(s.r,b?BOSS:MOB);set($('mob'),nm);const rs=Math.ceil(restOf(s,s.r));$('dare').hidden=!s.farm||b;$('dare').disabled=rs>0;set($('dare'),rs>0?`우두머리 ${Math.floor(rs/60)}:${String(rs%60).padStart(2,'0')} 뒤`:'우두머리에게 도전');
  set($('lv'),'+'+s.L);set($('nm'),SW[tier(s.L)]);const ex=+(chance(s)-baseP(s)).toFixed(1),oh=`성공 ${+baseP(s).toFixed(1)}%${ex>0?` <em>(+${ex}%)</em>`:''}`;set($('big'),`대성공 ${GREAT}%`+(s.m[5]?`, 한 번 더 ${10*s.m[5]}%`:''));if($('odd').dataset.h!==oh)$('odd').innerHTML=$('odd').dataset.h=oh;
- const st=tier(s.L);if(lastSw!==st){lastSw=st;for(const i of['sw','fs'])$(i).innerHTML=pic('s'+st,-172,-62,344,124)+'<g></g>'}if(lastN!==s.L){lastN=s.L;for(const i of['sw','fs'])$(i).lastChild.innerHTML=notch(s.L)}
+ const st=tier(s.L);if(lastSw!==st){lastSw=st;for(const i of['sw','fs'])$(i).innerHTML=pic('s'+ART[st],-172,-62,344,124)+'<g></g>'}if(lastN!==s.L){lastN=s.L;for(const i of['sw','fs'])$(i).lastChild.innerHTML=notch(s.L)}
  set($('upt'),tier(s.L+1)>tier(s.L)?`성공하면 새 검, ${SW[tier(s.L+1)]}`:'강화하면 공격력');set($('upv'),[s,{...s,L:s.L+1}].map(q=>atk(q)<100?num(atk(q)):fmt(atk(q))).join(' → '));set($('mw'),TT?nm:`${deep(s.r,REG)}, ${nm}`);set($('ms'),s.g[0]?'종자가 사냥 중':'사냥하러 가기');
  $('b0').hidden=!view||!can(s);$('b1').hidden=!!view||!(s.farm&&s.r===s.maxR&&mean(s)*(aps(s)+4)*BOSS_T>maxHp(s.r,LAST));
  const nh=`<span>다음 강화 +${s.L+1}</span><span>철 <b>${fmt(s.iron)}/${fmt(c.iron)}</b></span>`+(c.mat?`<span>${matN(c.k)} <b>${fmt(has(c.k))}/${c.mat}</b></span>`:'');if($('need').dataset.h!==nh)$('need').innerHTML=$('need').dataset.h=nh;
@@ -423,7 +426,7 @@ function draw(){const c=costOf(s.L),TT=trial>=0,b=TT||s.w>=LAST;
  const bd=band(s.L);while(td.length>bd){td.pop();$('tds').firstChild.remove()}while(td.length<bd)td.push(trade(td.length));td.forEach(f=>f());$('qty').hidden=!bd;set($('tdi'),bd?'검이 자라 이제 강화에 쓰지 않는 재료예요. 철을 받고 팔거나 다음 재료로 바꿀 수 있어요.':'검이 +12가 되면, 강화에 더는 쓰지 않는 재료를 여기서 팔거나 다음 재료로 바꿀 수 있어요.');
  const T=$('tabs').children;T[2].classList.toggle('alert',swapOk());T[4].hidden=!s.end;tr5.forEach((f,c)=>{const n=s.tr[c],mx=n>=TR_MAX;f(CONS[c].n,`${n}/${TR_MAX}`,`${TR[c][0]} +${TR[c][1]*n}%`+(mx?'':` → +${TR[c][1]*(n+1)}%, 체력 ${fmt(trialHp(c,n))}`),mx?'완성':trial===c?'시험 중':'도전',mx||trial>=0)});T[1].classList.toggle('alert',!!g4);T[0].classList.toggle('alert',!!(g0-g4));T[3].classList.toggle('alert',!!g2);
  $('ready').hidden=!(g0||g2);set($('ready'),g2?'혼의 능력':`구매 ${g0}`);
- set($('rec'),`발견한 검 ${tier(s.bestL)+1}/6, 최고 +${s.bestL}, 사냥 ${fmt(s.kills)}마리, 바친 검 ${s.runs}자루, 플레이 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분`);
+ set($('rec'),`발견한 검 ${tier(s.bestL)+1}/${SW.length}, 최고 +${s.bestL}, 사냥 ${fmt(s.kills)}마리, 바친 검 ${s.runs}자루, 플레이 ${Math.floor(s.sec/3600)}시간 ${Math.floor(s.sec/60)%60}분`);
  const bt=tier(s.bestL)+'';if(lastBook!==bt){lastBook=bt;$('book').innerHTML=SW.map((n,t)=>`<div class="${t<=bt?'':'no'}"><svg viewBox="-172 -58 344 116" aria-hidden="true">${sword(t*12)}</svg>${t<=bt?n:'+'+t*12+'에서 발견'}</div>`).join('')}}
 // 우두머리 몸에 그려진 별자리(ink/draw.js의 별 위치 그대로). 잡으면 하늘로 돌아간다. at: 강화 화면 위치
 const CONS=[
@@ -432,8 +435,9 @@ const CONS=[
  {n:'기사자리',at:[276, 8, 46, 56],w:122,h:168,s:[[44,0,1],[28,19,1],[51,19,0],[0,66,2],[92,62,2],[37,82,1],[34,168,1],[82,17,2],[122,46,2],[116,148,2],[2,152,2]],l:["1 0 2", "2 5 6", "3 5 4", "7 8", "4 9", "3 10"]},
  {n:'망령자리',at:[218, 58, 70, 48],w:226,h:182,s:[[104,0,1],[90,41,1],[116,41,0],[60,76,2],[150,74,2],[26,104,2],[0,86,2],[202,92,2],[203,152,1],[226,160,2],[56,182,2],[106,132,2]],l:["1 0 2", "3 1", "2 4", "3 5 6", "4 7 8", "11 9", "11 10", "2 11"]},
  {n:'거인자리',at:[272, 108, 60, 64],w:142,h:184,s:[[63,23,1],[86,23,0],[82,0,2],[0,2,2],[2,110,1],[142,146,2],[140,78,2],[78,102,1],[80,136,1],[52,184,2],[112,184,2]],l:["0 2 1 7 8 9", "8 10", "3 4 7 6 5"]},
+ {n:'여왕자리',at:[196, 112, 62, 58],w:200,h:205,s:[[78,0,1],[67,56,1],[85,56,0],[5,23,1],[0,87,2],[130,25,2],[80,132,1],[140,129,2],[178,87,1],[6,205,2],[62,205,2],[114,199,2],[200,195,2]],l:["1 0 2 6", "3 4 6 7 8", "2 5", "9 6 12", "10 6 11"]},
  {n:'용자리',at:[86, 106, 96, 68],w:236,h:199,s:[[0,32,2],[36,25,0],[114,0,2],[48,76,2],[68,116,1],[128,102,1],[198,2,1],[226,28,2],[236,66,2],[176,148,1],[234,124,2],[218,76,2],[146,199,2],[70,199,2]],l:["0 1 2", "1 3 4 5 9 10 11", "6 5 7", "5 8", "9 12", "4 13"]}];
-const lit=()=>Math.min(6,s.bestR);
+const lit=()=>Math.min(ZN,s.bestR);
 function sky(){const n=lit();if(n===lastSky)return;const prev=lastSky;lastSky=n;const R=[2.9,2.1,1.6];
  $('cons').innerHTML=CONS.map((c,i)=>{const on=i<n,[x,y,w,h]=c.at,k=Math.min(w/c.w,h/c.h),P=c.s.map(([a,b,m])=>[x+a*k,y+b*k,m]);
   const lines=on?c.l.map(q=>q.split(' ').map(j=>P[j])).map(q=>q.slice(1).map((b,j)=>{const a=q[j],d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,g1=Math.min(.3,(R[a[2]]+1.2)/d),g2=Math.min(.3,(R[b[2]]+1.2)/d);return`M${a[0]+(b[0]-a[0])*g1} ${a[1]+(b[1]-a[1])*g1}L${b[0]-(b[0]-a[0])*g2} ${b[1]-(b[1]-a[1])*g2}`}).join('')).join(''):'';
@@ -491,7 +495,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 
 
 function start(d){let moved=false,o=d&&d.v===3?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY));}catch(e){}
- const f=fresh();if(o&&o.v===3){s={...f,...o};for(const k of['g','m','mat'])s[k]=Array.from({length:k==='mat'?Math.max(6,o.mat?.length||0):f[k].length},(_,i)=>o[k]?.[i]||0);if(!Array.isArray(s.sq))s.sq=[];if(!Array.isArray(s.bt))s.bt=[];s.tr=f.tr.map((_,i)=>o.tr?.[i]||0);s.bt=s.bt.map(x=>x??-1e9);delete s.got;if((o.bal||0)<7){s.bal=o.bal;rebalance(s);moved=true}}
+ const f=fresh();if(o&&o.v===3){s={...f,...o};for(const k of['g','m','mat'])s[k]=Array.from({length:k==='mat'?Math.max(ZN,o.mat?.length||0):f[k].length},(_,i)=>o[k]?.[i]||0);if(!Array.isArray(s.sq))s.sq=[];if(!Array.isArray(s.bt))s.bt=[];s.tr=f.tr.map((_,i)=>o.tr?.[i]||0);s.bt=s.bt.map(x=>x??-1e9);delete s.got;if((o.bal||0)<7){s.bal=o.bal;rebalance(s)}if((o.bal||0)<8){addZone(s);moved=true}}
  if(wide.matches)$('dlg').show();document.activeElement?.blur?.();
  motion();starry();$('vol').value=s.vol;$('vout').textContent=s.vol+'%';last=Date.now();spawn();draw();bars();set($('guide'),hint());
  if(o)back((Date.now()-s.t)/1000);if(moved)save();setInterval(tick,50)}
